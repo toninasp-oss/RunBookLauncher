@@ -33,6 +33,26 @@
     p { line-height: 1.65; }
     .muted { opacity: .75; font-size: .9rem; }
 
+    .command-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 20px 0 0;
+    }
+
+    .command-option {
+      padding: 12px;
+      border: 1px solid color-mix(in srgb, CanvasText 17%, transparent);
+      background: color-mix(in srgb, CanvasText 5%, Canvas);
+      color: CanvasText;
+    }
+
+    .command-option[aria-pressed="true"] {
+      border-color: #2962d8;
+      background: #2962d8;
+      color: white;
+    }
+
     .command {
       margin: 20px 0;
       padding: 16px;
@@ -63,6 +83,10 @@
   <main>
     <h1>RunBook Launcher</h1>
     <p class="muted">Android → ChatGPT 共有動作の最小検証</p>
+    <div class="command-options" aria-label="発火コマンドを選択">
+      <button type="button" class="command-option" data-command="1570" aria-pressed="true">📈 1570</button>
+      <button type="button" class="command-option" data-command="帰宅" aria-pressed="false">🚇 帰宅</button>
+    </div>
     <div class="command" id="command">1570</div>
     <button type="button" id="share">共有画面を開く</button>
     <button type="button" id="copy">発火コマンドをコピー</button>
@@ -74,29 +98,47 @@
     (() => {
       'use strict';
 
-      const command = '1570';
       const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project';
+      let selectedCommand = '1570';
+      const commandDisplay = document.getElementById('command');
       const status = document.getElementById('status');
       const shareButton = document.getElementById('share');
+      const commandButtons = document.querySelectorAll('.command-option');
 
       const setStatus = (message) => { status.textContent = message; };
 
-      async function copyCommand() {
+      function selectCommand(command) {
+        selectedCommand = command;
+        commandDisplay.textContent = command;
+        commandButtons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.command === command));
+        });
+      }
+
+      async function copySelectedCommand(successMessage, failureMessage) {
         try {
-          await navigator.clipboard.writeText(command);
-          setStatus('コピーしました。ChatGPTの入力欄に貼り付けて確認できます。');
+          await navigator.clipboard.writeText(selectedCommand);
+          setStatus(successMessage);
+          return true;
         } catch {
-          setStatus('コピーできませんでした。画面上の「1570」を長押ししてコピーしてください。');
+          setStatus(failureMessage);
+          return false;
         }
       }
 
+      async function copyCommand() {
+        await copySelectedCommand(
+          'コピーしました。ChatGPTの入力欄に貼り付けて確認できます。',
+          'コピーできませんでした。画面上のコマンドを長押ししてコピーしてください。'
+        );
+      }
+
       async function copyAndOpenProject() {
-        try {
-          await navigator.clipboard.writeText(command);
-          setStatus('コピーしました。RunBook実行プロジェクトを開きます。');
+        if (await copySelectedCommand(
+          'コピーしました。RunBook実行プロジェクトを開きます。',
+          'コピーできませんでした。プロジェクトは開きませんでした。'
+        )) {
           window.location.assign(projectUrl);
-        } catch {
-          setStatus('コピーできませんでした。プロジェクトは開きませんでした。');
         }
       }
 
@@ -108,8 +150,8 @@
 
         shareButton.disabled = true;
         try {
-          await navigator.share({ text: command });
-          setStatus('共有操作を終了しました。ChatGPTの入力欄に「1570」が入ったかを確認してください。');
+          await navigator.share({ text: selectedCommand });
+          setStatus(`共有操作を終了しました。ChatGPTの入力欄に「${selectedCommand}」が入ったかを確認してください。`);
         } catch (error) {
           if (error?.name === 'AbortError') {
             setStatus('共有はキャンセルされました。');
@@ -121,6 +163,9 @@
         }
       });
 
+      commandButtons.forEach((button) => {
+        button.addEventListener('click', () => selectCommand(button.dataset.command));
+      });
       document.getElementById('copy').addEventListener('click', copyCommand);
       document.getElementById('open-project').addEventListener('click', copyAndOpenProject);
     })();
