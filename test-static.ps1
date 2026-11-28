@@ -6,7 +6,10 @@ $requirements = @(
   'navigator.share({ text: command })',
   'navigator.clipboard.writeText(command)',
   'id="share"',
-  'id="copy"'
+  'id="copy"',
+  'id="open-project"',
+  "const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project'",
+  'window.location.assign(projectUrl)'
 )
 
 foreach ($requirement in $requirements) {
