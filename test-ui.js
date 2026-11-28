@@ -14,22 +14,24 @@ const expected = [
 
 function element() {
   const listeners = new Map();
-  return { attributes: {}, dataset: {}, children: [], textContent: '', addEventListener: (e, h) => listeners.set(e, h), append(...x) { this.children.push(...x); }, setAttribute(n, v) { this.attributes[n] = v; }, listener: (e) => listeners.get(e) };
+  return { attributes: {}, dataset: {}, children: [], textContent: '', disabled: false, addEventListener: (e, h) => listeners.set(e, h), append(...x) { this.children.push(...x); }, setAttribute(n, v) { this.attributes[n] = v; }, listener: (e) => listeners.get(e) };
 }
 
 function app(copy, share = async () => {}) {
   const ids = ['status', 'command', 'selected-name', 'share', 'copy', 'open-project', 'investment-options', 'life-options', 'development-options'];
   const nodes = new Map(ids.map((id) => [id, element()]));
   const locations = [];
-  vm.runInNewContext(script, { document: { getElementById: (id) => nodes.get(id), createElement: element }, navigator: { clipboard: { writeText: copy }, share }, window: { location: { assign: (url) => locations.push(url) } } });
+  const windowListeners = new Map();
+  vm.runInNewContext(script, { document: { getElementById: (id) => nodes.get(id), createElement: element }, navigator: { clipboard: { writeText: copy }, share }, window: { location: { assign: (url) => locations.push(url) }, addEventListener: (event, handler) => windowListeners.set(event, handler) } });
   const buttons = ['investment-options', 'life-options', 'development-options'].flatMap((id) => nodes.get(id).children);
-  return { nodes, buttons, locations };
+  return { nodes, buttons, locations, pageShow: () => windowListeners.get('pageshow')() };
 }
 
 (async () => {
   const initial = app(async () => {});
   assert.equal(initial.buttons.length, 10);
   assert.equal(initial.nodes.get('command').textContent, '1570');
+  assert.equal(initial.nodes.get('open-project').disabled, false);
   for (const [id, text] of expected) {
     const copied = [], shared = [];
     const ui = app(async (value) => copied.push(value), async ({ text: value }) => shared.push(value));
@@ -46,6 +48,7 @@ function app(copy, share = async () => {}) {
   await failed.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
   assert.deepEqual(failed.locations, []);
   assert.match(failed.nodes.get('status').textContent, /プロジェクトは開きませんでした/);
+  assert.equal(failed.nodes.get('open-project').disabled, false);
   let resolveCopy;
   const doubleTap = app(() => new Promise((resolve) => { resolveCopy = resolve; }));
   const tile = doubleTap.buttons.find((item) => item.dataset.commandId === '1570');
@@ -54,5 +57,15 @@ function app(copy, share = async () => {}) {
   resolveCopy();
   await Promise.all([firstTap, secondTap]);
   assert.equal(doubleTap.locations.length, 1);
-  console.log('PASS: all 10 tiles copy then launch, failure stays put, and repeat taps do not double-launch.');
+  const restored = app(async () => {});
+  await restored.buttons.find((item) => item.dataset.commandId === '1570').listener('click')();
+  assert.equal(restored.nodes.get('open-project').disabled, true);
+  restored.pageShow();
+  assert.equal(restored.nodes.get('open-project').disabled, false);
+  await restored.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
+  assert.deepEqual(restored.locations, [projectUrl, projectUrl]);
+  restored.pageShow();
+  await restored.buttons.find((item) => item.dataset.commandId === 'events').listener('click')();
+  assert.deepEqual(restored.locations, [projectUrl, projectUrl, projectUrl]);
+  console.log('PASS: all 10 tiles copy then launch, failure stays put, repeat taps do not double-launch, and pageshow restores tile launch state.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

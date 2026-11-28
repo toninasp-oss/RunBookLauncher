@@ -87,6 +87,9 @@
     button:disabled { cursor: wait; opacity: .65; }
     #share { background: #2962d8; color: white; font-size: 1.05rem; }
     #copy, #open-project { margin-top: 12px; background: color-mix(in srgb, CanvasText 9%, Canvas); color: CanvasText; }
+    .secondary-actions { margin-top: 20px; }
+    .secondary-actions summary { cursor: pointer; font-weight: 700; }
+    .secondary-actions[open] summary { margin-bottom: 12px; }
     #status { min-height: 3em; margin-bottom: 0; overflow-wrap: anywhere; }
   </style>
 </head>
@@ -99,11 +102,14 @@
       <section class="command-category"><h2>生活・学習</h2><div class="command-options" id="life-options"></div></section>
       <section class="command-category"><h2>開発</h2><div class="command-options" id="development-options"></div></section>
     </div>
-    <p class="selected-name" id="selected-name"></p>
-    <div class="command" id="command">1570</div>
-    <button type="button" id="share">共有画面を開く</button>
-    <button type="button" id="copy">発火コマンドをコピー</button>
-    <button type="button" id="open-project">コピーしてRunBook実行を開く</button>
+    <details class="secondary-actions">
+      <summary>その他の操作</summary>
+      <p class="selected-name" id="selected-name"></p>
+      <div class="command" id="command">1570</div>
+      <button type="button" id="share">共有画面を開く</button>
+      <button type="button" id="copy">発火コマンドをコピー</button>
+      <button type="button" id="open-project">コピーしてRunBook実行を開く</button>
+    </details>
     <p class="muted" id="status" aria-live="polite">共有先にChatGPTが出たら選択し、入力欄に「1570」が入るかを確認してください。送信は不要です。</p>
   </main>
 
@@ -130,9 +136,20 @@
       const selectedName = document.getElementById('selected-name');
       const status = document.getElementById('status');
       const shareButton = document.getElementById('share');
+      const openProjectButton = document.getElementById('open-project');
       const commandButtons = new Map();
 
       const setStatus = (message) => { status.textContent = message; };
+
+      function setLaunching(launching) {
+        isLaunching = launching;
+        openProjectButton.disabled = launching;
+        commandButtons.forEach((button) => { button.disabled = launching; });
+      }
+
+      function resetLaunchState() {
+        setLaunching(false);
+      }
 
       function selectCommand(commandId) {
         selectedCommand = commands.find((command) => command.id === commandId);
@@ -179,8 +196,7 @@
 
       async function copyAndOpenProject() {
         if (isLaunching) return;
-        isLaunching = true;
-        document.getElementById('open-project').disabled = true;
+        setLaunching(true);
         if (await copySelectedCommand(
           'コピーしました。RunBook実行プロジェクトを開きます。',
           'コピーできませんでした。プロジェクトは開きませんでした。画面上のコマンドを長押ししてコピーしてください。'
@@ -188,8 +204,7 @@
           window.location.assign(projectUrl);
           return;
         }
-        isLaunching = false;
-        document.getElementById('open-project').disabled = false;
+        resetLaunchState();
       }
 
       async function launchFromTile(commandId) {
@@ -220,8 +235,9 @@
       });
 
       renderCommandButtons();
+      window.addEventListener('pageshow', resetLaunchState);
       document.getElementById('copy').addEventListener('click', copyCommand);
-      document.getElementById('open-project').addEventListener('click', copyAndOpenProject);
+      openProjectButton.addEventListener('click', copyAndOpenProject);
     })();
   </script>
 </body>
