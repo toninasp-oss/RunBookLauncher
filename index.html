@@ -33,15 +33,13 @@
     p { line-height: 1.65; }
     .muted { opacity: .75; font-size: .9rem; }
 
-    .command-options {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin: 20px 0 0;
-    }
+    .command-categories { margin-top: 20px; }
+    .command-category + .command-category { margin-top: 20px; }
+    .command-category h2 { margin: 0 0 8px; font-size: 1rem; }
+    .command-options { display: grid; gap: 8px; }
 
     .command-option {
-      padding: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px;
       border: 1px solid color-mix(in srgb, CanvasText 17%, transparent);
       background: color-mix(in srgb, CanvasText 5%, Canvas);
       color: CanvasText;
@@ -52,6 +50,8 @@
       background: #2962d8;
       color: white;
     }
+    .command-status { font-size: .75rem; opacity: .85; }
+    .command-option[aria-pressed="true"] .command-status { opacity: 1; }
 
     .command {
       margin: 20px 0;
@@ -59,9 +59,12 @@
       border-radius: 12px;
       background: color-mix(in srgb, CanvasText 7%, Canvas);
       font-family: ui-monospace, monospace;
-      font-size: 1.25rem;
-      text-align: center;
+      font-size: .95rem;
+      overflow-wrap: anywhere;
+      text-align: left;
+      white-space: pre-wrap;
     }
+    .selected-name { margin: 20px 0 -12px; font-weight: 700; }
 
     button {
       width: 100%;
@@ -82,11 +85,13 @@
 <body>
   <main>
     <h1>RunBook Launcher</h1>
-    <p class="muted">Android → ChatGPT 共有動作の最小検証</p>
-    <div class="command-options" aria-label="発火コマンドを選択">
-      <button type="button" class="command-option" data-command="1570" aria-pressed="true">📈 1570</button>
-      <button type="button" class="command-option" data-command="帰宅" aria-pressed="false">🚇 帰宅</button>
+    <p class="muted">Android → ChatGPT 発火コマンドの選択・共有・コピー</p>
+    <div class="command-categories" aria-label="発火コマンドを選択">
+      <section class="command-category"><h2>投資・リサーチ</h2><div class="command-options" id="investment-options"></div></section>
+      <section class="command-category"><h2>生活・学習</h2><div class="command-options" id="life-options"></div></section>
+      <section class="command-category"><h2>開発</h2><div class="command-options" id="development-options"></div></section>
     </div>
+    <p class="selected-name" id="selected-name"></p>
     <div class="command" id="command">1570</div>
     <button type="button" id="share">共有画面を開く</button>
     <button type="button" id="copy">発火コマンドをコピー</button>
@@ -99,25 +104,54 @@
       'use strict';
 
       const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project';
-      let selectedCommand = '1570';
+      const commands = [
+        { id: '1570', category: 'investment', label: '📈 1570', text: '1570', status: 'DRAFT' },
+        { id: 'gmp-entry', category: 'investment', label: '📉 GMPエントリー', text: 'GMPエントリー', status: 'DRAFT' },
+        { id: 'holdings-report', category: 'investment', label: '📊 保有銘柄レポート', text: '保有銘柄レポート', status: 'READY' },
+        { id: 'holdings-news', category: 'investment', label: '📰 保有銘柄ニュース', text: '保有銘柄ニュース', status: 'READY' },
+        { id: 'company-analysis', category: 'investment', label: '🏢 企業分析', text: '企業分析', status: 'DRAFT' },
+        { id: 'real-estate-scan', category: 'investment', label: '🏠 不動産スキャン', text: '不動産スキャン', status: 'DRAFT' },
+        { id: 'home', category: 'life', label: '🚇 帰宅', text: '帰宅', status: 'READY' },
+        { id: 'events', category: 'life', label: '🎪 イベント', text: 'イベント', status: 'READY' },
+        { id: 'daily-quiz', category: 'life', label: '🧠 今日の3択', text: '今日の3択', status: 'READY' },
+        { id: 'development-priority', category: 'development', label: '📋 開発優先順位', text: '現在の開発案件について、Notionの最新の共通開発基準、開発優先事項、各システムのCURRENT、GitHub mainを確認し、開発優先順位を再評価してください。完了済み・未完了・障害・改修候補を整理し、重要度、緊急度、期待効果、工数、保守負担、既存機能への影響を比較してください。小規模で短期間に完了できる改修も評価し、優先順位付きで提案してください。今回は調査・比較・提案までとし、コード変更や本番反映は行わないでください。', status: 'LAUNCHER' }
+      ];
+      let selectedCommand = commands[0];
       const commandDisplay = document.getElementById('command');
+      const selectedName = document.getElementById('selected-name');
       const status = document.getElementById('status');
       const shareButton = document.getElementById('share');
-      const commandButtons = document.querySelectorAll('.command-option');
+      const commandButtons = new Map();
 
       const setStatus = (message) => { status.textContent = message; };
 
-      function selectCommand(command) {
-        selectedCommand = command;
-        commandDisplay.textContent = command;
-        commandButtons.forEach((button) => {
-          button.setAttribute('aria-pressed', String(button.dataset.command === command));
+      function selectCommand(commandId) {
+        selectedCommand = commands.find((command) => command.id === commandId);
+        commandDisplay.textContent = selectedCommand.text;
+        selectedName.textContent = selectedCommand.label;
+        commandButtons.forEach((button, id) => {
+          button.setAttribute('aria-pressed', String(id === commandId));
         });
+      }
+
+      function renderCommandButtons() {
+        commands.forEach((command) => {
+          const button = document.createElement('button');
+          const label = document.createElement('span');
+          const commandStatus = document.createElement('span');
+          button.type = 'button'; button.className = 'command-option'; button.dataset.commandId = command.id;
+          label.textContent = command.label; commandStatus.className = 'command-status'; commandStatus.textContent = command.status;
+          button.append(label, commandStatus);
+          button.addEventListener('click', () => selectCommand(command.id));
+          document.getElementById(`${command.category}-options`).append(button);
+          commandButtons.set(command.id, button);
+        });
+        selectCommand(commands[0].id);
       }
 
       async function copySelectedCommand(successMessage, failureMessage) {
         try {
-          await navigator.clipboard.writeText(selectedCommand);
+          await navigator.clipboard.writeText(selectedCommand.text);
           setStatus(successMessage);
           return true;
         } catch {
@@ -150,8 +184,8 @@
 
         shareButton.disabled = true;
         try {
-          await navigator.share({ text: selectedCommand });
-          setStatus(`共有操作を終了しました。ChatGPTの入力欄に「${selectedCommand}」が入ったかを確認してください。`);
+          await navigator.share({ text: selectedCommand.text });
+          setStatus(`共有操作を終了しました。ChatGPTの入力欄に「${selectedCommand.text}」が入ったかを確認してください。`);
         } catch (error) {
           if (error?.name === 'AbortError') {
             setStatus('共有はキャンセルされました。');
@@ -163,9 +197,7 @@
         }
       });
 
-      commandButtons.forEach((button) => {
-        button.addEventListener('click', () => selectCommand(button.dataset.command));
-      });
+      renderCommandButtons();
       document.getElementById('copy').addEventListener('click', copyCommand);
       document.getElementById('open-project').addEventListener('click', copyAndOpenProject);
     })();

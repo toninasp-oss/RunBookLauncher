@@ -2,15 +2,16 @@ $ErrorActionPreference = 'Stop'
 
 $html = Get-Content -Raw (Join-Path $PSScriptRoot 'index.html')
 $requirements = @(
-  "let selectedCommand = '1570'",
-  'navigator.share({ text: selectedCommand })',
-  'navigator.clipboard.writeText(selectedCommand)',
+  'const commands = [',
+  "{ id: '1570'",
+  "{ id: 'home'",
+  "{ id: 'development-priority'",
+  'navigator.share({ text: selectedCommand.text })',
+  'navigator.clipboard.writeText(selectedCommand.text)',
   'id="share"',
   'id="copy"',
   'id="open-project"',
-  'data-command="1570"',
-  'data-command="帰宅"',
-  'commandButtons.forEach((button) => {',
+  'renderCommandButtons();',
   "const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project'",
   'window.location.assign(projectUrl)'
 )
