@@ -22,9 +22,16 @@ function app(copy, share = async () => {}) {
   const nodes = new Map(ids.map((id) => [id, element()]));
   const locations = [];
   const windowListeners = new Map();
-  vm.runInNewContext(script, { document: { getElementById: (id) => nodes.get(id), createElement: element }, navigator: { clipboard: { writeText: copy }, share }, window: { location: { assign: (url) => locations.push(url) }, addEventListener: (event, handler) => windowListeners.set(event, handler) } });
+  const documentListeners = new Map();
+  const document = { hidden: false, getElementById: (id) => nodes.get(id), createElement: element, addEventListener: (event, handler) => documentListeners.set(event, handler) };
+  vm.runInNewContext(script, { document, navigator: { clipboard: { writeText: copy }, share }, window: { location: { assign: (url) => locations.push(url) }, addEventListener: (event, handler) => windowListeners.set(event, handler) } });
   const buttons = ['investment-options', 'life-options', 'development-options'].flatMap((id) => nodes.get(id).children);
-  return { nodes, buttons, locations, pageShow: () => windowListeners.get('pageshow')() };
+  return {
+    nodes, buttons, locations,
+    pageShow: () => windowListeners.get('pageshow')(),
+    focus: () => windowListeners.get('focus')(),
+    visibilityChange: (hidden) => { document.hidden = hidden; documentListeners.get('visibilitychange')(); }
+  };
 }
 
 (async () => {
@@ -59,7 +66,7 @@ function app(copy, share = async () => {}) {
   assert.equal(doubleTap.locations.length, 1);
   const restored = app(async () => {});
   await restored.buttons.find((item) => item.dataset.commandId === '1570').listener('click')();
-  assert.equal(restored.nodes.get('open-project').disabled, true);
+  assert.equal(restored.nodes.get('open-project').disabled, false);
   restored.pageShow();
   assert.equal(restored.nodes.get('open-project').disabled, false);
   await restored.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
@@ -67,5 +74,26 @@ function app(copy, share = async () => {}) {
   restored.pageShow();
   await restored.buttons.find((item) => item.dataset.commandId === 'events').listener('click')();
   assert.deepEqual(restored.locations, [projectUrl, projectUrl, projectUrl]);
-  console.log('PASS: all 10 tiles copy then launch, failure stays put, repeat taps do not double-launch, and pageshow restores tile launch state.');
+  for (const restoreEvent of ['pageShow', 'focus']) {
+    let resolveCopy;
+    const pending = app(() => new Promise((resolve) => { resolveCopy = resolve; }));
+    const launch = pending.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
+    assert.equal(pending.nodes.get('open-project').disabled, true);
+    pending[restoreEvent]();
+    assert.equal(pending.nodes.get('open-project').disabled, false);
+    assert.ok(pending.buttons.every((button) => button.disabled === false));
+    resolveCopy();
+    await launch;
+  }
+  let resolveVisibilityCopy;
+  const visibility = app(() => new Promise((resolve) => { resolveVisibilityCopy = resolve; }));
+  const visibilityLaunch = visibility.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
+  visibility.visibilityChange(true);
+  assert.equal(visibility.nodes.get('open-project').disabled, true);
+  visibility.visibilityChange(false);
+  assert.equal(visibility.nodes.get('open-project').disabled, false);
+  assert.ok(visibility.buttons.every((button) => button.disabled === false));
+  resolveVisibilityCopy();
+  await visibilityLaunch;
+  console.log('PASS: all 10 tiles copy then launch, failure stays put, repeat taps do not double-launch, and pageshow/visibilitychange/focus restore the launch state.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

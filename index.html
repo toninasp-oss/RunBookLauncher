@@ -144,11 +144,15 @@
       function setLaunching(launching) {
         isLaunching = launching;
         openProjectButton.disabled = launching;
-        commandButtons.forEach((button) => { button.disabled = launching; });
       }
 
       function resetLaunchState() {
         setLaunching(false);
+        commandButtons.forEach((button) => { button.disabled = false; });
+      }
+
+      function resetOnVisible() {
+        if (!document.hidden) resetLaunchState();
       }
 
       function selectCommand(commandId) {
@@ -201,6 +205,7 @@
           'コピーしました。RunBook実行プロジェクトを開きます。',
           'コピーできませんでした。プロジェクトは開きませんでした。画面上のコマンドを長押ししてコピーしてください。'
         )) {
+          resetLaunchState();
           window.location.assign(projectUrl);
           return;
         }
@@ -236,6 +241,8 @@
 
       renderCommandButtons();
       window.addEventListener('pageshow', resetLaunchState);
+      window.addEventListener('focus', resetLaunchState);
+      document.addEventListener('visibilitychange', resetOnVisible);
       document.getElementById('copy').addEventListener('click', copyCommand);
       openProjectButton.addEventListener('click', copyAndOpenProject);
     })();

@@ -16,6 +16,8 @@ $requirements = @(
   'grid-template-columns: repeat(2, minmax(0, 1fr))',
   'let isLaunching = false;',
   'window.addEventListener(''pageshow'', resetLaunchState);',
+  'window.addEventListener(''focus'', resetLaunchState);',
+  'document.addEventListener(''visibilitychange'', resetOnVisible);',
   '<details class="secondary-actions">',
   '<summary>その他の操作</summary>',
   "button.addEventListener('click', () => launchFromTile(command.id));",
