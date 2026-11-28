@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>RunBook Launcher | 1570 PoC</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      min-height: 100svh;
+      margin: 0;
+      place-items: center;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    main {
+      width: min(92vw, 440px);
+      padding: 30px 24px;
+      border: 1px solid color-mix(in srgb, CanvasText 17%, transparent);
+      border-radius: 22px;
+    }
+
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    p { line-height: 1.65; }
+    .muted { opacity: .75; font-size: .9rem; }
+
+    .command {
+      margin: 20px 0;
+      padding: 16px;
+      border-radius: 12px;
+      background: color-mix(in srgb, CanvasText 7%, Canvas);
+      font-family: ui-monospace, monospace;
+      font-size: 1.25rem;
+      text-align: center;
+    }
+
+    button {
+      width: 100%;
+      padding: 17px;
+      border: 0;
+      border-radius: 13px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    button:disabled { cursor: wait; opacity: .65; }
+    #share { background: #2962d8; color: white; font-size: 1.05rem; }
+    #copy { margin-top: 12px; background: color-mix(in srgb, CanvasText 9%, Canvas); color: CanvasText; }
+    #status { min-height: 3em; margin-bottom: 0; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RunBook Launcher</h1>
+    <p class="muted">Android → ChatGPT 共有動作の最小検証</p>
+    <div class="command" id="command">1570</div>
+    <button type="button" id="share">共有画面を開く</button>
+    <button type="button" id="copy">発火コマンドをコピー</button>
+    <p class="muted" id="status" aria-live="polite">共有先にChatGPTが出たら選択し、入力欄に「1570」が入るかを確認してください。送信は不要です。</p>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const command = '1570';
+      const status = document.getElementById('status');
+      const shareButton = document.getElementById('share');
+
+      const setStatus = (message) => { status.textContent = message; };
+
+      async function copyCommand() {
+        try {
+          await navigator.clipboard.writeText(command);
+          setStatus('コピーしました。ChatGPTの入力欄に貼り付けて確認できます。');
+        } catch {
+          setStatus('コピーできませんでした。画面上の「1570」を長押ししてコピーしてください。');
+        }
+      }
+
+      shareButton.addEventListener('click', async () => {
+        if (typeof navigator.share !== 'function') {
+          setStatus('このブラウザでは共有機能を利用できません。コピー方式をお試しください。');
+          return;
+        }
+
+        shareButton.disabled = true;
+        try {
+          await navigator.share({ text: command });
+          setStatus('共有操作を終了しました。ChatGPTの入力欄に「1570」が入ったかを確認してください。');
+        } catch (error) {
+          if (error?.name === 'AbortError') {
+            setStatus('共有はキャンセルされました。');
+          } else {
+            setStatus('共有に失敗しました。コピー方式をお試しください。');
+          }
+        } finally {
+          shareButton.disabled = false;
+        }
+      });
+
+      document.getElementById('copy').addEventListener('click', copyCommand);
+    })();
+  </script>
+</body>
+</html>
