@@ -14,6 +14,8 @@ $requirements = @(
   'href="./manifest.webmanifest"',
   'href="./icon-192.png"',
   'grid-template-columns: repeat(2, minmax(0, 1fr))',
+  'commandStatus.dataset.status = command.status',
+  'radial-gradient(circle at 92% -8%',
   'let isLaunching = false;',
   'window.addEventListener(''pageshow'', resetLaunchState);',
   'window.addEventListener(''focus'', resetLaunchState);',
