@@ -11,6 +11,11 @@ $requirements = @(
   'id="share"',
   'id="copy"',
   'id="open-project"',
+  'href="./manifest.webmanifest"',
+  'href="./icon-192.png"',
+  'grid-template-columns: repeat(2, minmax(0, 1fr))',
+  'let isLaunching = false;',
+  "button.addEventListener('click', () => launchFromTile(command.id));",
   'renderCommandButtons();',
   "const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project'",
   'window.location.assign(projectUrl)'

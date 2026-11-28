@@ -27,27 +27,32 @@ function app(copy, share = async () => {}) {
 }
 
 (async () => {
-  const copied = [], shared = [];
-  const ui = app(async (text) => copied.push(text), async ({ text }) => shared.push(text));
-  assert.equal(ui.buttons.length, 10);
-  assert.equal(ui.nodes.get('command').textContent, '1570');
+  const initial = app(async () => {});
+  assert.equal(initial.buttons.length, 10);
+  assert.equal(initial.nodes.get('command').textContent, '1570');
   for (const [id, text] of expected) {
+    const copied = [], shared = [];
+    const ui = app(async (value) => copied.push(value), async ({ text: value }) => shared.push(value));
     const button = ui.buttons.find((item) => item.dataset.commandId === id);
-    button.listener('click')();
+    await button.listener('click')();
     assert.equal(ui.nodes.get('command').textContent, text);
     await ui.nodes.get('share').listener('click')();
     await ui.nodes.get('copy').listener('click')();
-    await ui.nodes.get('open-project').listener('click')();
     assert.equal(shared.at(-1), text);
-    assert.equal(copied.at(-2), text);
     assert.equal(copied.at(-1), text);
+    assert.deepEqual(ui.locations, [projectUrl]);
   }
-  assert.equal(ui.locations.length, 10);
-  assert.ok(ui.locations.every((url) => url === projectUrl));
   const failed = app(async () => { throw new Error('Clipboard denied'); });
-  failed.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
-  await failed.nodes.get('open-project').listener('click')();
+  await failed.buttons.find((item) => item.dataset.commandId === 'home').listener('click')();
   assert.deepEqual(failed.locations, []);
   assert.match(failed.nodes.get('status').textContent, /プロジェクトは開きませんでした/);
-  console.log('PASS: all 10 commands support selection, sharing, copy, project launch, and copy-failure handling.');
+  let resolveCopy;
+  const doubleTap = app(() => new Promise((resolve) => { resolveCopy = resolve; }));
+  const tile = doubleTap.buttons.find((item) => item.dataset.commandId === '1570');
+  const firstTap = tile.listener('click')();
+  const secondTap = tile.listener('click')();
+  resolveCopy();
+  await Promise.all([firstTap, secondTap]);
+  assert.equal(doubleTap.locations.length, 1);
+  console.log('PASS: all 10 tiles copy then launch, failure stays put, and repeat taps do not double-launch.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

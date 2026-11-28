@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>RunBook Launcher | 1570 PoC</title>
+  <meta name="theme-color" content="#061a3f">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>RunBook Launcher</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -23,8 +27,8 @@
     }
 
     main {
-      width: min(92vw, 440px);
-      padding: 30px 24px;
+      width: min(100%, 520px);
+      padding: 24px 16px calc(28px + env(safe-area-inset-bottom));
       border: 1px solid color-mix(in srgb, CanvasText 17%, transparent);
       border-radius: 22px;
     }
@@ -36,12 +40,13 @@
     .command-categories { margin-top: 20px; }
     .command-category + .command-category { margin-top: 20px; }
     .command-category h2 { margin: 0 0 8px; font-size: 1rem; }
-    .command-options { display: grid; gap: 8px; }
+    .command-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 
     .command-option {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px;
-      border: 1px solid color-mix(in srgb, CanvasText 17%, transparent);
-      background: color-mix(in srgb, CanvasText 5%, Canvas);
+      display: grid; min-height: 86px; align-content: space-between; gap: 9px; padding: 13px;
+      border: 1px solid color-mix(in srgb, CanvasText 17%, transparent); text-align: left;
+      background: color-mix(in srgb, CanvasText 5%, Canvas); color: CanvasText;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
       color: CanvasText;
     }
 
@@ -50,7 +55,10 @@
       background: #2962d8;
       color: white;
     }
-    .command-status { font-size: .75rem; opacity: .85; }
+    .command-option:hover, .command-option:focus-visible { border-color: #29d880; outline: 2px solid transparent; }
+    .command-option:active { transform: scale(.97); }
+    .command-label { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; }
+    .command-status { font-size: .75rem; opacity: .85; letter-spacing: .04em; }
     .command-option[aria-pressed="true"] .command-status { opacity: 1; }
 
     .command {
@@ -85,7 +93,7 @@
 <body>
   <main>
     <h1>RunBook Launcher</h1>
-    <p class="muted">Android → ChatGPT 発火コマンドの選択・共有・コピー</p>
+    <p class="muted">タイルを1回押すとコピーしてRunBook実行を開きます。送信はしません。</p>
     <div class="command-categories" aria-label="発火コマンドを選択">
       <section class="command-category"><h2>投資・リサーチ</h2><div class="command-options" id="investment-options"></div></section>
       <section class="command-category"><h2>生活・学習</h2><div class="command-options" id="life-options"></div></section>
@@ -117,6 +125,7 @@
         { id: 'development-priority', category: 'development', label: '📋 開発優先順位', text: '現在の開発案件について、Notionの最新の共通開発基準、開発優先事項、各システムのCURRENT、GitHub mainを確認し、開発優先順位を再評価してください。完了済み・未完了・障害・改修候補を整理し、重要度、緊急度、期待効果、工数、保守負担、既存機能への影響を比較してください。小規模で短期間に完了できる改修も評価し、優先順位付きで提案してください。今回は調査・比較・提案までとし、コード変更や本番反映は行わないでください。', status: 'LAUNCHER' }
       ];
       let selectedCommand = commands[0];
+      let isLaunching = false;
       const commandDisplay = document.getElementById('command');
       const selectedName = document.getElementById('selected-name');
       const status = document.getElementById('status');
@@ -140,9 +149,10 @@
           const label = document.createElement('span');
           const commandStatus = document.createElement('span');
           button.type = 'button'; button.className = 'command-option'; button.dataset.commandId = command.id;
-          label.textContent = command.label; commandStatus.className = 'command-status'; commandStatus.textContent = command.status;
+          button.setAttribute('aria-label', `${command.label}をコピーしてRunBook実行を開く`);
+          label.className = 'command-label'; label.textContent = command.label; commandStatus.className = 'command-status'; commandStatus.textContent = command.status;
           button.append(label, commandStatus);
-          button.addEventListener('click', () => selectCommand(command.id));
+          button.addEventListener('click', () => launchFromTile(command.id));
           document.getElementById(`${command.category}-options`).append(button);
           commandButtons.set(command.id, button);
         });
@@ -168,12 +178,24 @@
       }
 
       async function copyAndOpenProject() {
+        if (isLaunching) return;
+        isLaunching = true;
+        document.getElementById('open-project').disabled = true;
         if (await copySelectedCommand(
           'コピーしました。RunBook実行プロジェクトを開きます。',
-          'コピーできませんでした。プロジェクトは開きませんでした。'
+          'コピーできませんでした。プロジェクトは開きませんでした。画面上のコマンドを長押ししてコピーしてください。'
         )) {
           window.location.assign(projectUrl);
+          return;
         }
+        isLaunching = false;
+        document.getElementById('open-project').disabled = false;
+      }
+
+      async function launchFromTile(commandId) {
+        if (isLaunching) return;
+        selectCommand(commandId);
+        await copyAndOpenProject();
       }
 
       shareButton.addEventListener('click', async () => {
