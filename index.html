@@ -34,7 +34,9 @@
     }
 
     .app-header { display: flex; align-items: center; gap: 11px; }
+    .app-header h1 { flex: 1; }
     .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: linear-gradient(145deg, #46c5ff, #2465e8); color: #061326; font-size: 1.45rem; box-shadow: 0 7px 24px rgb(29 117 255 / .32); }
+    .settings-toggle, .settings-close { width: auto; padding: 8px 10px; border: 1px solid #3a4b67; border-radius: 11px; background: rgb(20 35 58 / .85); color: #dbe9ff; font-size: 1.15rem; line-height: 1; }
     h1 { margin: 0; font-size: clamp(1.55rem, 7vw, 2rem); letter-spacing: -.03em; }
     p { line-height: 1.5; }
     .muted { margin: 8px 0 0; color: #b9c6dc; font-size: .88rem; }
@@ -97,6 +99,21 @@
     .secondary-actions summary { cursor: pointer; color: #b9c6dc; font-size: .92rem; font-weight: 700; }
     .secondary-actions[open] summary { margin-bottom: 12px; }
     #status { min-height: 2.7em; margin-bottom: 0; overflow-wrap: anywhere; }
+    .settings-panel { margin: 15px 0 4px; padding: 14px; border: 1px solid #39547a; border-radius: 17px; background: linear-gradient(145deg, #101f36, #0b1525); box-shadow: 0 14px 32px rgb(0 0 0 / .28); }
+    .settings-panel[hidden] { display: none; }
+    .settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; font-size: 1.1rem; }
+    .settings-form { display: grid; gap: 10px; }
+    .settings-form label { display: grid; gap: 5px; color: #c8d5ea; font-size: .8rem; font-weight: 700; }
+    .settings-form input, .settings-form textarea, .settings-form select { width: 100%; padding: 10px; border: 1px solid #3b4a63; border-radius: 10px; background: #081321; color: #f4f7ff; font: inherit; }
+    .settings-form textarea { min-height: 82px; resize: vertical; }
+    .settings-save { background: #176fe9; color: white; }
+    .custom-management { margin-top: 17px; padding-top: 13px; border-top: 1px solid rgb(151 174 211 / .16); }
+    .custom-management h3 { margin: 0 0 8px; font-size: .92rem; }
+    .custom-command-list { display: grid; gap: 7px; }
+    .custom-command-item { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #334158; border-radius: 10px; background: #0c1727; }
+    .custom-command-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; }
+    .custom-command-meta { color: #91a5c4; font-size: .7rem; }
+    .custom-delete { width: auto; padding: 7px 9px; border: 1px solid #7b4151; border-radius: 8px; background: #331a26; color: #ffbec9; font-size: .76rem; }
 
     @media (max-width: 374px) {
       main { padding-inline: 11px; }
@@ -110,8 +127,19 @@
 </head>
 <body>
   <main>
-    <header class="app-header"><span class="brand-mark" aria-hidden="true">◆</span><h1>RunBook Launcher</h1></header>
+    <header class="app-header"><span class="brand-mark" aria-hidden="true">◆</span><h1>RunBook Launcher</h1><button class="settings-toggle" type="button" id="settings-toggle" aria-label="設定を開く">⚙</button></header>
     <p class="muted">1回押すとコピーしてRunBook実行を開きます。</p>
+    <section class="settings-panel" id="settings-panel" hidden aria-label="設定">
+      <div class="settings-heading"><span>設定</span><button class="settings-close" type="button" id="settings-close" aria-label="設定を閉じる">×</button></div>
+      <form class="settings-form" id="custom-command-form">
+        <label>ボタン表示名<input id="custom-label" maxlength="80" required></label>
+        <label>送信するコマンド文字列<textarea id="custom-text" maxlength="4000" required></textarea></label>
+        <label>カテゴリ<select id="custom-category"><option value="investment">投資・リサーチ</option><option value="life">生活・学習</option><option value="development">開発</option></select></label>
+        <label>アイコン<select id="custom-icon"><option value="⭐">⭐</option><option value="🚀">🚀</option><option value="✅">✅</option><option value="📌">📌</option><option value="💡">💡</option><option value="🛠️">🛠️</option></select></label>
+        <button class="settings-save" type="submit">コマンドを追加</button>
+      </form>
+      <div class="custom-management"><h3>追加済みコマンド管理</h3><div class="custom-command-list" id="custom-command-list"></div></div>
+    </section>
     <div class="command-categories" aria-label="発火コマンドを選択">
       <section class="command-category"><h2>投資・リサーチ</h2><div class="command-options" id="investment-options"></div></section>
       <section class="command-category"><h2>生活・学習</h2><div class="command-options" id="life-options"></div></section>
@@ -133,6 +161,10 @@
       'use strict';
 
       const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project';
+      const customStorageKey = 'runbook-launcher.custom-commands';
+      const customSchemaVersion = 1;
+      const categories = new Set(['investment', 'life', 'development']);
+      const customIcons = new Set(['⭐', '🚀', '✅', '📌', '💡', '🛠️']);
       const commands = [
         { id: '1570', category: 'investment', label: '📈 1570', text: '1570', status: 'DRAFT' },
         { id: 'gmp-entry', category: 'investment', label: '📉 GMPエントリー', text: 'GMPエントリー', status: 'DRAFT' },
@@ -145,6 +177,8 @@
         { id: 'daily-quiz', category: 'life', label: '🧠 今日の3択', text: '今日の3択', status: 'READY' },
         { id: 'development-priority', category: 'development', label: '📋 開発優先順位', text: '現在の開発案件について、Notionの最新の共通開発基準、開発優先事項、各システムのCURRENT、GitHub mainを確認し、開発優先順位を再評価してください。完了済み・未完了・障害・改修候補を整理し、重要度、緊急度、期待効果、工数、保守負担、既存機能への影響を比較してください。小規模で短期間に完了できる改修も評価し、優先順位付きで提案してください。今回は調査・比較・提案までとし、コード変更や本番反映は行わないでください。', status: 'LAUNCHER' }
       ];
+      let customCommands = [];
+      let customIdCounter = 0;
       let selectedCommand = commands[0];
       let isLaunching = false;
       const commandDisplay = document.getElementById('command');
@@ -152,9 +186,50 @@
       const status = document.getElementById('status');
       const shareButton = document.getElementById('share');
       const openProjectButton = document.getElementById('open-project');
+      const settingsPanel = document.getElementById('settings-panel');
+      const customCommandForm = document.getElementById('custom-command-form');
+      const customCommandList = document.getElementById('custom-command-list');
       const commandButtons = new Map();
 
       const setStatus = (message) => { status.textContent = message; };
+
+      const allCommands = () => [...commands, ...customCommands];
+      const findCommand = (commandId) => allCommands().find((command) => command.id === commandId);
+
+      function isValidCustomCommand(command) {
+        return command && typeof command === 'object' && typeof command.id === 'string' && command.id.startsWith('custom-')
+          && typeof command.label === 'string' && command.label.trim().length > 0 && command.label.length <= 80
+          && typeof command.text === 'string' && command.text.trim().length > 0 && command.text.length <= 4000
+          && categories.has(command.category) && customIcons.has(command.icon) && command.status === 'CUSTOM';
+      }
+
+      function loadCustomCommands() {
+        try {
+          const stored = localStorage.getItem(customStorageKey);
+          if (!stored) return [];
+          const parsed = JSON.parse(stored);
+          if (!parsed || parsed.schemaVersion !== customSchemaVersion || !Array.isArray(parsed.commands)) return [];
+          const ids = new Set();
+          return parsed.commands.filter((command) => isValidCustomCommand(command) && !ids.has(command.id) && ids.add(command.id));
+        } catch {
+          return [];
+        }
+      }
+
+      function saveCustomCommands(nextCommands) {
+        try {
+          localStorage.setItem(customStorageKey, JSON.stringify({ schemaVersion: customSchemaVersion, commands: nextCommands }));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function createCustomId() {
+        let id;
+        do { id = `custom-${Date.now().toString(36)}-${++customIdCounter}`; } while (findCommand(id));
+        return id;
+      }
 
       function setLaunching(launching) {
         isLaunching = launching;
@@ -171,7 +246,9 @@
       }
 
       function selectCommand(commandId) {
-        selectedCommand = commands.find((command) => command.id === commandId);
+        const command = findCommand(commandId);
+        if (!command) return;
+        selectedCommand = command;
         commandDisplay.textContent = selectedCommand.text;
         selectedName.textContent = selectedCommand.label;
         commandButtons.forEach((button, id) => {
@@ -180,14 +257,18 @@
       }
 
       function renderCommandButtons() {
-        commands.forEach((command) => {
+        const selectedId = selectedCommand.id;
+        commandButtons.clear();
+        categories.forEach((category) => document.getElementById(`${category}-options`).replaceChildren());
+        allCommands().forEach((command) => {
           const button = document.createElement('button');
           const icon = document.createElement('span');
           const label = document.createElement('span');
           const commandStatus = document.createElement('span');
           button.type = 'button'; button.className = 'command-option'; button.dataset.commandId = command.id;
           button.setAttribute('aria-label', `${command.label}をコピーしてRunBook実行を開く`);
-          const [iconText, ...labelParts] = command.label.split(' ');
+          const iconText = command.icon || command.label.split(' ')[0];
+          const labelParts = command.icon ? [command.label] : command.label.split(' ').slice(1);
           icon.className = 'command-icon'; icon.textContent = iconText;
           label.className = 'command-label'; label.textContent = labelParts.join(' '); commandStatus.className = 'command-status'; commandStatus.dataset.status = command.status; commandStatus.textContent = command.status;
           button.append(icon, label, commandStatus);
@@ -195,7 +276,63 @@
           document.getElementById(`${command.category}-options`).append(button);
           commandButtons.set(command.id, button);
         });
-        selectCommand(commands[0].id);
+        selectCommand(findCommand(selectedId) ? selectedId : commands[0].id);
+        renderCustomCommandList();
+      }
+
+      function renderCustomCommandList() {
+        customCommandList.replaceChildren();
+        if (!customCommands.length) {
+          const empty = document.createElement('p');
+          empty.className = 'custom-command-meta'; empty.textContent = '追加済みコマンドはありません。';
+          customCommandList.append(empty);
+          return;
+        }
+        customCommands.forEach((command) => {
+          const item = document.createElement('div');
+          const name = document.createElement('span');
+          const meta = document.createElement('span');
+          const remove = document.createElement('button');
+          item.className = 'custom-command-item'; name.className = 'custom-command-name'; meta.className = 'custom-command-meta';
+          name.textContent = `${command.icon} ${command.label}`; meta.textContent = 'CUSTOM';
+          remove.type = 'button'; remove.className = 'custom-delete'; remove.dataset.customId = command.id; remove.textContent = '削除';
+          remove.addEventListener('click', () => deleteCustomCommand(command.id));
+          item.append(name, meta, remove); customCommandList.append(item);
+        });
+      }
+
+      function addCustomCommand(event) {
+        event.preventDefault();
+        const command = {
+          id: createCustomId(), label: document.getElementById('custom-label').value, text: document.getElementById('custom-text').value,
+          category: document.getElementById('custom-category').value, icon: document.getElementById('custom-icon').value, status: 'CUSTOM'
+        };
+        if (!isValidCustomCommand(command)) {
+          setStatus('表示名、コマンド文字列、カテゴリ、アイコンを確認してください。');
+          return;
+        }
+        const nextCommands = [...customCommands, command];
+        if (!saveCustomCommands(nextCommands)) {
+          setStatus('保存できませんでした。既存の追加コマンドは変更していません。');
+          return;
+        }
+        customCommands = nextCommands;
+        renderCommandButtons();
+        customCommandForm.reset();
+        setStatus('コマンドを追加して保存しました。');
+      }
+
+      function deleteCustomCommand(commandId) {
+        const command = customCommands.find((item) => item.id === commandId);
+        if (!command || !window.confirm(`「${command.label}」を削除しますか？`)) return;
+        const nextCommands = customCommands.filter((item) => item.id !== commandId);
+        if (!saveCustomCommands(nextCommands)) {
+          setStatus('削除を保存できませんでした。画面は変更していません。');
+          return;
+        }
+        customCommands = nextCommands;
+        renderCommandButtons();
+        setStatus('追加コマンドを削除しました。');
       }
 
       async function copySelectedCommand(successMessage, failureMessage) {
@@ -257,12 +394,16 @@
         }
       });
 
+      customCommands = loadCustomCommands();
       renderCommandButtons();
       window.addEventListener('pageshow', resetLaunchState);
       window.addEventListener('focus', resetLaunchState);
       document.addEventListener('visibilitychange', resetOnVisible);
       document.getElementById('copy').addEventListener('click', copyCommand);
       openProjectButton.addEventListener('click', copyAndOpenProject);
+      document.getElementById('settings-toggle').addEventListener('click', () => { settingsPanel.hidden = false; });
+      document.getElementById('settings-close').addEventListener('click', () => { settingsPanel.hidden = true; });
+      customCommandForm.addEventListener('submit', addCustomCommand);
     })();
   </script>
 </body>

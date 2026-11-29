@@ -26,6 +26,12 @@ $requirements = @(
   'renderCommandButtons();',
   "const projectUrl = 'https://chatgpt.com/g/g-p-6b0aeba5fde88191a37098374e9f1b0e/project'",
   'window.location.assign(projectUrl)'
+  ,'id="settings-toggle"'
+  ,'id="custom-command-form"'
+  ,'const customStorageKey = ''runbook-launcher.custom-commands'';'
+  ,'schemaVersion: customSchemaVersion'
+  ,'localStorage.setItem(customStorageKey'
+  ,'function deleteCustomCommand(commandId)'
 )
 
 foreach ($requirement in $requirements) {
